@@ -24,4 +24,15 @@ public interface ITrainerRepository extends JpaRepository<Trainer, Long> {
             order by t.username
             """)
     List<Trainer> findActiveNotAssignedToTrainee(@Param("username") String username);
+
+    /** Trainers con los que el trainee tiene al menos un training (su lista de trainers). */
+    @Query("""
+            select t from Trainer t
+            where exists (
+                select 1 from Training tr
+                where tr.trainer = t and tr.trainee.username = :username
+            )
+            order by t.username
+            """)
+    List<Trainer> findTrainersOfTrainee(@Param("username") String username);
 }

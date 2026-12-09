@@ -2,6 +2,7 @@ package com.epam.gym_crm.services;
 
 import com.epam.gym_crm.dtos.TraineeDTO;
 import com.epam.gym_crm.dtos.CreateUserResponseDTO;
+import com.epam.gym_crm.dtos.UpdateTraineeRequest;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
 import com.epam.gym_crm.mappers.TraineeMapper;
@@ -93,12 +94,12 @@ public class TraineeService {
         return false;
     }
 
-    public Trainee updateTrainee(@NotBlank String username, @NotNull @Valid TraineeDTO traineeDTO) {
+    public Trainee updateTrainee(@NotBlank String username, @NotNull @Valid UpdateTraineeRequest request) {
         log.info("Updating trainee {}", username);
 
         Trainee trainee = findOrThrow(username);
 
-        traineeMapper.updateTraineeFromDTO(traineeDTO, trainee);
+        traineeMapper.updateTraineeFromRequest(request, trainee);
 
         Trainee updated = traineeRepository.save(trainee);
         log.info("Trainee {} updated", username);
@@ -132,6 +133,12 @@ public class TraineeService {
         trainee.setIsActive(!trainee.getIsActive());
         log.info("Trainee {} is now {}", username, trainee.getIsActive() ? "active" : "inactive");
         return trainee.getIsActive();
+    }
+
+    @Transactional(readOnly = true)
+    public List<Trainer> getTrainersOfTrainee(@NotBlank String username) {
+        findOrThrow(username);
+        return trainerRepository.findTrainersOfTrainee(username);
     }
 
     @Transactional(readOnly = true)

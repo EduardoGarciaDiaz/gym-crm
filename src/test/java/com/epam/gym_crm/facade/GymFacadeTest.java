@@ -1,11 +1,14 @@
 package com.epam.gym_crm.facade;
 
+import com.epam.gym_crm.dtos.CreateUserResponseDTO;
 import com.epam.gym_crm.dtos.Credentials;
 import com.epam.gym_crm.dtos.TraineeDTO;
 import com.epam.gym_crm.dtos.TraineeTrainingCriteria;
 import com.epam.gym_crm.dtos.TrainerDTO;
 import com.epam.gym_crm.dtos.TrainerTrainingCriteria;
 import com.epam.gym_crm.dtos.TrainingDTO;
+import com.epam.gym_crm.dtos.UpdateTraineeRequest;
+import com.epam.gym_crm.dtos.UpdateTrainerRequest;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
 import com.epam.gym_crm.entities.Training;
@@ -57,7 +60,7 @@ class GymFacadeTest {
     @Test
     void createTrainee_needsNoAuthentication() {
         TraineeDTO dto = new TraineeDTO();
-        Trainee created = new Trainee();
+        CreateUserResponseDTO created = new CreateUserResponseDTO("John.Smith", "pw");
         when(traineeService.createTrainee(dto)).thenReturn(created);
 
         assertThat(facade.createTrainee(dto)).isSameAs(created);
@@ -67,7 +70,7 @@ class GymFacadeTest {
     @Test
     void createTrainer_needsNoAuthentication() {
         TrainerDTO dto = new TrainerDTO();
-        Trainer created = new Trainer();
+        CreateUserResponseDTO created = new CreateUserResponseDTO("Ana.Torres", "pw");
         when(trainerService.createTrainer(dto)).thenReturn(created);
 
         assertThat(facade.createTrainer(dto)).isSameAs(created);
@@ -122,17 +125,17 @@ class GymFacadeTest {
 
     @Test
     void updateTrainee_ownAccount_delegates() {
-        TraineeDTO dto = new TraineeDTO();
+        UpdateTraineeRequest request = new UpdateTraineeRequest("John", "Smith", null, null, true);
         Trainee updated = new Trainee();
-        when(traineeService.updateTrainee("John.Smith", dto)).thenReturn(updated);
+        when(traineeService.updateTrainee("John.Smith", request)).thenReturn(updated);
 
-        assertThat(facade.updateTrainee(john, "John.Smith", dto)).isSameAs(updated);
+        assertThat(facade.updateTrainee(john, "John.Smith", request)).isSameAs(updated);
         verify(authenticationService).authenticateTrainee(john);
     }
 
     @Test
     void updateTrainee_otherAccount_throwsSecurityException() {
-        assertThatThrownBy(() -> facade.updateTrainee(john, "Other.User", new TraineeDTO()))
+        assertThatThrownBy(() -> facade.updateTrainee(john, "Other.User", new UpdateTraineeRequest("A", "B", null, null, true)))
                 .isInstanceOf(SecurityException.class);
         verifyNoInteractions(traineeService);
     }
@@ -154,17 +157,17 @@ class GymFacadeTest {
 
     @Test
     void updateTrainer_ownAccount_delegates() {
-        TrainerDTO dto = new TrainerDTO();
+        UpdateTrainerRequest request = new UpdateTrainerRequest("Ana", "Torres", true);
         Trainer updated = new Trainer();
-        when(trainerService.updateTrainer("Ana.Torres", dto)).thenReturn(updated);
+        when(trainerService.updateTrainer("Ana.Torres", request)).thenReturn(updated);
 
-        assertThat(facade.updateTrainer(ana, "Ana.Torres", dto)).isSameAs(updated);
+        assertThat(facade.updateTrainer(ana, "Ana.Torres", request)).isSameAs(updated);
         verify(authenticationService).authenticateTrainer(ana);
     }
 
     @Test
     void updateTrainer_otherAccount_throwsSecurityException() {
-        assertThatThrownBy(() -> facade.updateTrainer(ana, "Other.User", new TrainerDTO()))
+        assertThatThrownBy(() -> facade.updateTrainer(ana, "Other.User", new UpdateTrainerRequest("A", "B", true)))
                 .isInstanceOf(SecurityException.class);
         verifyNoInteractions(trainerService);
     }
@@ -270,5 +273,23 @@ class GymFacadeTest {
         assertThatThrownBy(() -> facade.getTraineeTrainings(john, TraineeTrainingCriteria.none()))
                 .isInstanceOf(AuthenticationException.class);
         verifyNoInteractions(trainingService);
+    }
+
+    @Test
+    void getTraineeTrainers_authenticatesAsTraineeThenDelegates() {
+        List<Trainer> trainers = List.of(new Trainer());
+        when(traineeService.getTrainersOfTrainee("John.Smith")).thenReturn(trainers);
+
+        assertThat(facade.getTraineeTrainers(john, "John.Smith")).isSameAs(trainers);
+        verify(authenticationService).authenticateTrainee(john);
+    }
+
+    @Test
+    void getTrainerTrainees_authenticatesAsTrainerThenDelegates() {
+        List<Trainee> trainees = List.of(new Trainee());
+        when(trainerService.getTraineesOfTrainer("Ana.Torres")).thenReturn(trainees);
+
+        assertThat(facade.getTrainerTrainees(ana, "Ana.Torres")).isSameAs(trainees);
+        verify(authenticationService).authenticateTrainer(ana);
     }
 }

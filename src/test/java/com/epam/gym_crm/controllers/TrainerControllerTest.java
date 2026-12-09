@@ -1,0 +1,100 @@
+package com.epam.gym_crm.controllers;
+
+import com.epam.gym_crm.dtos.CreateUserResponseDTO;
+import com.epam.gym_crm.dtos.Credentials;
+import com.epam.gym_crm.dtos.TrainerDTO;
+import com.epam.gym_crm.dtos.TrainerProfileResponse;
+import com.epam.gym_crm.dtos.UpdateTrainerRequest;
+import com.epam.gym_crm.entities.Trainee;
+import com.epam.gym_crm.entities.Trainer;
+import com.epam.gym_crm.entities.TrainingType;
+import com.epam.gym_crm.facade.GymFacade;
+import com.epam.gym_crm.mappers.ProfileMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+
+import java.util.List;
+import java.util.NoSuchElementException;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class TrainerControllerTest {
+
+    @Mock
+    private GymFacade facade;
+
+    private TrainerController controller;
+    private final Credentials auth = new Credentials("Ana.Torres", "pw");
+
+    @BeforeEach
+    void setUp() {
+        controller = new TrainerController();
+        controller.setGymFacade(facade);
+        controller.setProfileMapper(new ProfileMapper());
+    }
+
+    private Trainer trainer() {
+        Trainer t = new Trainer();
+        t.setFirstName("Ana");
+        t.setLastName("Torres");
+        t.setUsername("Ana.Torres");
+        t.setIsActive(true);
+        t.setSpecialization(new TrainingType("Yoga"));
+        return t;
+    }
+
+    @Test
+    void createTrainer_returns201WithGeneratedCredentials() {
+        TrainerDTO dto = new TrainerDTO("Ana", "Torres", "Yoga");
+        when(facade.createTrainer(dto)).thenReturn(new CreateUserResponseDTO("Ana.Torres", "abc"));
+
+        ResponseEntity<CreateUserResponseDTO> response = controller.createTrainer(dto);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody().username()).isEqualTo("Ana.Torres");
+    }
+
+    @Test
+    void getTrainer_existing_returns200WithProfileAndTrainees() {
+        Trainee trainee = new Trainee();
+        trainee.setUsername("John.Smith");
+        when(facade.getTrainer(auth, "Ana.Torres")).thenReturn(Optional.of(trainer()));
+        when(facade.getTrainerTrainees(auth, "Ana.Torres")).thenReturn(List.of(trainee));
+
+        ResponseEntity<TrainerProfileResponse> response = controller.getTrainer(auth, "Ana.Torres");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().specialization().name()).isEqualTo("Yoga");
+        assertThat(response.getBody().trainees()).extracting("username").containsExactly("John.Smith");
+    }
+
+    @Test
+    void getTrainer_unknown_throwsNoSuchElement() {
+        when(facade.getTrainer(auth, "No.Existe")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> controller.getTrainer(auth, "No.Existe"))
+                .isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    void updateTrainer_returns200WithUpdatedProfile() {
+        UpdateTrainerRequest request = new UpdateTrainerRequest("Ana", "Torres", true);
+        when(facade.updateTrainer(auth, "Ana.Torres", request)).thenReturn(trainer());
+        when(facade.getTrainerTrainees(auth, "Ana.Torres")).thenReturn(List.of());
+
+        ResponseEntity<TrainerProfileResponse> response = controller.updateTrainer(auth, "Ana.Torres", request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().username()).isEqualTo("Ana.Torres");
+        assertThat(response.getBody().trainees()).isEmpty();
+    }
+}

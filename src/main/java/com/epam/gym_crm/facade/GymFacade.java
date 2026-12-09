@@ -47,10 +47,15 @@ public class GymFacade {
         return traineeService.getTraineeByUsername(username);
     }
 
-    public Trainee updateTrainee(Credentials auth, String username, TraineeDTO dto) {
+    public Trainee updateTrainee(Credentials auth, String username, UpdateTraineeRequest request) {
         authenticationService.authenticateTrainee(auth);
         requireSelf(auth, username);
-        return traineeService.updateTrainee(username, dto);
+        return traineeService.updateTrainee(username, request);
+    }
+
+    public List<Trainer> getTraineeTrainers(Credentials auth, String username) {
+        authenticationService.authenticateTrainee(auth);
+        return traineeService.getTrainersOfTrainee(username);
     }
 
     public boolean deleteTrainee(Credentials auth, String username) {
@@ -88,10 +93,15 @@ public class GymFacade {
         return trainerService.getTrainerByUsername(username);
     }
 
-    public Trainer updateTrainer(Credentials auth, String username, TrainerDTO dto) {
+    public List<Trainee> getTrainerTrainees(Credentials auth, String username) {
+        authenticationService.authenticateTrainer(auth);
+        return trainerService.getTraineesOfTrainer(username);
+    }
+
+    public Trainer updateTrainer(Credentials auth, String username, UpdateTrainerRequest request) {
         authenticationService.authenticateTrainer(auth);
         requireSelf(auth, username);
-        return trainerService.updateTrainer(username, dto);
+        return trainerService.updateTrainer(username, request);
     }
 
     public boolean changeTrainerPassword(Credentials auth, String newPassword) {
