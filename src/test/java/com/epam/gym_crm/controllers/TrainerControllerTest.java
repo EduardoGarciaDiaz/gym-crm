@@ -1,12 +1,16 @@
 package com.epam.gym_crm.controllers;
 
+import com.epam.gym_crm.dtos.ActiveRequest;
 import com.epam.gym_crm.dtos.CreateUserResponseDTO;
 import com.epam.gym_crm.dtos.Credentials;
 import com.epam.gym_crm.dtos.TrainerDTO;
 import com.epam.gym_crm.dtos.TrainerProfileResponse;
+import com.epam.gym_crm.dtos.TrainerTrainingCriteria;
+import com.epam.gym_crm.dtos.TrainerTrainingResponse;
 import com.epam.gym_crm.dtos.UpdateTrainerRequest;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
+import com.epam.gym_crm.entities.Training;
 import com.epam.gym_crm.entities.TrainingType;
 import com.epam.gym_crm.facade.GymFacade;
 import com.epam.gym_crm.mappers.ProfileMapper;
@@ -18,12 +22,14 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -96,5 +102,45 @@ class TrainerControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody().username()).isEqualTo("Ana.Torres");
         assertThat(response.getBody().trainees()).isEmpty();
+    }
+
+    @Test
+    void setStatus_delegatesWithRequestedState() {
+        ResponseEntity<Void> response = controller.setStatus(auth, "Ana.Torres", new ActiveRequest(true));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(facade).setTrainerActive(auth, "Ana.Torres", true);
+    }
+
+    @Test
+    void getTrainings_buildsCriteriaFromParametersAndMapsResponse() {
+        Trainee john = new Trainee();
+        john.setFirstName("John");
+        john.setLastName("Smith");
+        Training training = new Training();
+        training.setTrainee(john);
+        training.setTrainingName("Morning Yoga");
+        training.setTrainingType(new TrainingType("Yoga"));
+        training.setTrainingDate(LocalDate.of(2026, 12, 1));
+        training.setTrainingDuration(45);
+        when(facade.getTrainerTrainings(auth, "Ana.Torres", new TrainerTrainingCriteria(null, null, "john")))
+                .thenReturn(List.of(training));
+
+        ResponseEntity<List<TrainerTrainingResponse>> response =
+                controller.getTrainings(auth, "Ana.Torres", null, null, "john");
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        TrainerTrainingResponse item = response.getBody().get(0);
+        assertThat(item.trainingName()).isEqualTo("Morning Yoga");
+        assertThat(item.trainingType()).isEqualTo("Yoga");
+        assertThat(item.trainingDuration()).isEqualTo(45);
+        assertThat(item.traineeName()).isEqualTo("John Smith");
+    }
+
+    @Test
+    void getTrainings_fromAfterTo_throwsIllegalArgument() {
+        assertThatThrownBy(() -> controller.getTrainings(auth, "Ana.Torres",
+                LocalDate.of(2026, 12, 31), LocalDate.of(2026, 1, 1), null))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

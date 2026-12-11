@@ -10,17 +10,16 @@ import java.util.Optional;
 
 public interface ITraineeRepository extends JpaRepository<Trainee, Long> {
     boolean existsByUsername(String username);
+
     Optional<Trainee> findByUsername(String username);
+
     long deleteByUsername(String username);
 
-    /** Trainees que tienen al menos un training con el trainer (su lista de trainees). */
+    /** Trainees que tienen asignado al trainer (tabla trainee_trainer). */
     @Query("""
-            select t from Trainee t
-            where exists (
-                select 1 from Training tr
-                where tr.trainee = t and tr.trainer.username = :username
-            )
-            order by t.username
+            select te from Trainee te join te.trainers tr
+            where tr.username = :username
+            order by te.username
             """)
     List<Trainee> findTraineesOfTrainer(@Param("username") String username);
 }

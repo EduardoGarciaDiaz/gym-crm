@@ -2,8 +2,11 @@ package com.epam.gym_crm.mappers;
 
 import com.epam.gym_crm.dtos.TraineeProfileResponse;
 import com.epam.gym_crm.dtos.TrainerProfileResponse;
+import com.epam.gym_crm.dtos.TraineeTrainingResponse;
+import com.epam.gym_crm.dtos.TrainerTrainingResponse;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
+import com.epam.gym_crm.entities.Training;
 import com.epam.gym_crm.entities.TrainingType;
 import org.junit.jupiter.api.Test;
 
@@ -81,5 +84,46 @@ class ProfileMapperTest {
         t.setSpecialization(null);
 
         assertThat(mapper.toTrainerSummary(t).specialization()).isNull();
+    }
+
+    @Test
+    void toTraineeTraining_usesTrainerFullName() {
+        Training training = new Training();
+        training.setTrainer(trainer());
+        training.setTrainee(trainee());
+        training.setTrainingName("Morning Yoga");
+        training.setTrainingType(new TrainingType("Yoga"));
+        training.setTrainingDate(LocalDate.of(2026, 12, 1));
+        training.setTrainingDuration(60);
+
+        TraineeTrainingResponse response = mapper.toTraineeTraining(training);
+
+        assertThat(response).isEqualTo(
+                new TraineeTrainingResponse("Morning Yoga", LocalDate.of(2026, 12, 1), "Yoga", 60, "Ana Torres"));
+    }
+
+    @Test
+    void toTrainerTraining_usesTraineeFullName() {
+        Training training = new Training();
+        training.setTrainer(trainer());
+        training.setTrainee(trainee());
+        training.setTrainingName("Morning Yoga");
+        training.setTrainingType(new TrainingType("Yoga"));
+        training.setTrainingDate(LocalDate.of(2026, 12, 1));
+        training.setTrainingDuration(60);
+
+        TrainerTrainingResponse response = mapper.toTrainerTraining(training);
+
+        assertThat(response).isEqualTo(
+                new TrainerTrainingResponse("Morning Yoga", LocalDate.of(2026, 12, 1), "Yoga", 60, "John Smith"));
+    }
+
+    @Test
+    void toTrainingTypeResponses_keepsIdAndName() {
+        TrainingType yoga = new TrainingType("Yoga");
+        yoga.setId(2L);
+
+        assertThat(mapper.toTrainingTypeResponses(List.of(yoga))).extracting("id", "name").containsExactly(
+                org.assertj.core.groups.Tuple.tuple(2L, "Yoga"));
     }
 }

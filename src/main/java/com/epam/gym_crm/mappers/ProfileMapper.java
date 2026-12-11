@@ -2,11 +2,14 @@ package com.epam.gym_crm.mappers;
 
 import com.epam.gym_crm.dtos.TraineeProfileResponse;
 import com.epam.gym_crm.dtos.TraineeSummaryResponse;
+import com.epam.gym_crm.dtos.TraineeTrainingResponse;
 import com.epam.gym_crm.dtos.TrainerProfileResponse;
 import com.epam.gym_crm.dtos.TrainerSummaryResponse;
+import com.epam.gym_crm.dtos.TrainerTrainingResponse;
 import com.epam.gym_crm.dtos.TrainingTypeResponse;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
+import com.epam.gym_crm.entities.Training;
 import com.epam.gym_crm.entities.TrainingType;
 import org.springframework.stereotype.Component;
 
@@ -39,5 +42,31 @@ public class ProfileMapper {
         return new TrainerProfileResponse(trainer.getUsername(), trainer.getFirstName(), trainer.getLastName(),
                 toTrainingTypeResponse(trainer.getSpecialization()), trainer.getIsActive(),
                 trainees.stream().map(this::toTraineeSummary).toList());
+    }
+
+    public List<TrainerSummaryResponse> toTrainerSummaries(List<Trainer> trainers) {
+        return trainers.stream().map(this::toTrainerSummary).toList();
+    }
+
+    public List<TrainingTypeResponse> toTrainingTypeResponses(List<TrainingType> types) {
+        return types.stream().map(this::toTrainingTypeResponse).toList();
+    }
+
+    public TraineeTrainingResponse toTraineeTraining(Training training) {
+        return new TraineeTrainingResponse(training.getTrainingName(), training.getTrainingDate(),
+                typeName(training), training.getTrainingDuration(), fullName(training.getTrainer()));
+    }
+
+    public TrainerTrainingResponse toTrainerTraining(Training training) {
+        return new TrainerTrainingResponse(training.getTrainingName(), training.getTrainingDate(),
+                typeName(training), training.getTrainingDuration(), fullName(training.getTrainee()));
+    }
+
+    private static String typeName(Training training) {
+        return training.getTrainingType() == null ? null : training.getTrainingType().getName();
+    }
+
+    private static String fullName(com.epam.gym_crm.entities.User user) {
+        return user == null ? null : user.getFirstName() + " " + user.getLastName();
     }
 }

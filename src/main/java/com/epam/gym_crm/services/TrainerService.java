@@ -6,6 +6,7 @@ import com.epam.gym_crm.dtos.UpdateTrainerRequest;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
 import com.epam.gym_crm.entities.TrainingType;
+import com.epam.gym_crm.exceptions.StateConflictException;
 import com.epam.gym_crm.mappers.TrainerMapper;
 import com.epam.gym_crm.repositories.ITraineeRepository;
 import com.epam.gym_crm.repositories.ITrainerRepository;
@@ -128,12 +129,16 @@ public class TrainerService {
         return true;
     }
 
-    public boolean toggleStatus(@NotBlank String username) {
+    /** PATCH de estado: no es idempotente, si ya está en el estado pedido se informa con un conflicto. */
+    public void setActive(@NotBlank String username, boolean active) {
         Trainer trainer = findOrThrow(username);
 
-        trainer.setIsActive(!trainer.getIsActive());
-        log.info("Trainer {} is now {}", username, trainer.getIsActive() ? "active" : "inactive");
-        return trainer.getIsActive();
+        if (trainer.getIsActive() == active) {
+            log.warn("Trainer {} is already {}", username, active ? "active" : "inactive");
+            throw new StateConflictException("Trainer " + username + " is already " + (active ? "active" : "inactive"));
+        }
+        trainer.setIsActive(active);
+        log.info("Trainer {} is now {}", username, active ? "active" : "inactive");
     }
 
     private Trainer findOrThrow(String username) {

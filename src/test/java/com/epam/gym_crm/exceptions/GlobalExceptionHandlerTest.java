@@ -3,8 +3,10 @@ package com.epam.gym_crm.exceptions;
 import com.epam.gym_crm.dtos.ErrorResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -65,5 +67,32 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.INTERNAL_SERVER_ERROR);
         assertThat(response.getBody().message()).isEqualTo("Internal server error");
+    }
+
+    @Test
+    void stateConflict_is409() {
+        ResponseEntity<ErrorResponse> response =
+                handler.handleStateConflict(new StateConflictException("Trainee John.Smith is already active"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().message()).isEqualTo("Trainee John.Smith is already active");
+    }
+
+    @Test
+    void dataIntegrityViolation_is409WithoutLeakingSql() {
+        ResponseEntity<ErrorResponse> response =
+                handler.handleDataIntegrity(new DataIntegrityViolationException("duplicate key value violates users_username_key"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().message()).doesNotContain("users_username_key");
+    }
+
+    @Test
+    void missingRequestParameter_is400NamingTheParameter() {
+        ResponseEntity<ErrorResponse> response = handler.handleMissingParameter(
+                new MissingServletRequestParameterException("password", "String"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().message()).contains("password");
     }
 }

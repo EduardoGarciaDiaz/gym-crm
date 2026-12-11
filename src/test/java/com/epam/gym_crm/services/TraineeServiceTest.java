@@ -5,6 +5,7 @@ import com.epam.gym_crm.dtos.TraineeDTO;
 import com.epam.gym_crm.dtos.UpdateTraineeRequest;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
+import com.epam.gym_crm.exceptions.StateConflictException;
 import com.epam.gym_crm.mappers.TraineeMapper;
 import com.epam.gym_crm.repositories.ITraineeRepository;
 import com.epam.gym_crm.repositories.ITrainerRepository;
@@ -155,19 +156,31 @@ class TraineeServiceTest {
     }
 
     @Test
-    void toggleStatus_flipsAndReturnsNewState() {
+    void setActive_differentState_changesIt() {
         Trainee t = trainee("John.Smith", "pw", true);
         when(traineeRepository.findByUsername("John.Smith")).thenReturn(Optional.of(t));
 
-        assertThat(service.toggleStatus("John.Smith")).isFalse();
-        assertThat(service.toggleStatus("John.Smith")).isTrue();
+        service.setActive("John.Smith", false);
+
+        assertThat(t.getIsActive()).isFalse();
     }
 
     @Test
-    void toggleStatus_unknownUser_throwsNoSuchElement() {
+    void setActive_sameState_throwsConflictAndKeepsState() {
+        Trainee t = trainee("John.Smith", "pw", true);
+        when(traineeRepository.findByUsername("John.Smith")).thenReturn(Optional.of(t));
+
+        assertThatThrownBy(() -> service.setActive("John.Smith", true))
+                .isInstanceOf(StateConflictException.class)
+                .hasMessageContaining("already active");
+        assertThat(t.getIsActive()).isTrue();
+    }
+
+    @Test
+    void setActive_unknownUser_throwsNoSuchElement() {
         when(traineeRepository.findByUsername("No.Existe")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.toggleStatus("No.Existe")).isInstanceOf(NoSuchElementException.class);
+        assertThatThrownBy(() -> service.setActive("No.Existe", true)).isInstanceOf(NoSuchElementException.class);
     }
 
     private Trainer trainer(String username) {
@@ -209,6 +222,54 @@ class TraineeServiceTest {
         when(traineeRepository.findByUsername("No.Existe")).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> service.getTrainersOfTrainee("No.Existe"))
+                .isInstanceOf(NoSuchElementException.class);
+    }
+
+    @Test
+    void updateTrainers_allExist_replacesAssignedTrainers() {
+        Trainee t = trainee("John.Smith", "pw", true);
+        t.getTrainers().add(trainer("Old.Trainer"));
+        Trainer ana = trainer("Ana.Torres");
+        Trainer luis = trainer("Luis.Perez");
+        when(traineeRepository.findByUsername("John.Smith")).thenReturn(Optional.of(t));
+        when(trainerRepository.findByUsernameIn(any())).thenReturn(List.of(luis, ana));
+
+        List<Trainer> result = service.updateTrainers("John.Smith", List.of("Ana.Torres", "Luis.Perez", "Ana.Torres"));
+
+        assertThat(result).containsExactly(ana, luis);
+        assertThat(t.getTrainers()).containsExactlyInAnyOrder(ana, luis);
+    }
+
+    @Test
+    void updateTrainers_emptyList_clearsAssignmentsWithoutQueryingTrainers() {
+        Trainee t = trainee("John.Smith", "pw", true);
+        t.getTrainers().add(trainer("Old.Trainer"));
+        when(traineeRepository.findByUsername("John.Smith")).thenReturn(Optional.of(t));
+
+        assertThat(service.updateTrainers("John.Smith", List.of())).isEmpty();
+        assertThat(t.getTrainers()).isEmpty();
+        verify(trainerRepository, never()).findByUsernameIn(any());
+    }
+
+    @Test
+    void updateTrainers_someTrainerMissing_throwsAndKeepsPreviousList() {
+        Trainee t = trainee("John.Smith", "pw", true);
+        Trainer old = trainer("Old.Trainer");
+        t.getTrainers().add(old);
+        when(traineeRepository.findByUsername("John.Smith")).thenReturn(Optional.of(t));
+        when(trainerRepository.findByUsernameIn(any())).thenReturn(List.of(trainer("Ana.Torres")));
+
+        assertThatThrownBy(() -> service.updateTrainers("John.Smith", List.of("Ana.Torres", "No.Existe")))
+                .isInstanceOf(NoSuchElementException.class)
+                .hasMessageContaining("No.Existe");
+        assertThat(t.getTrainers()).containsExactly(old);
+    }
+
+    @Test
+    void updateTrainers_unknownTrainee_throws() {
+        when(traineeRepository.findByUsername("No.Existe")).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.updateTrainers("No.Existe", List.of("Ana.Torres")))
                 .isInstanceOf(NoSuchElementException.class);
     }
 }

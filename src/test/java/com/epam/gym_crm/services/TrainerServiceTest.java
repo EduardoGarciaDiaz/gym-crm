@@ -6,6 +6,7 @@ import com.epam.gym_crm.dtos.UpdateTrainerRequest;
 import com.epam.gym_crm.entities.Trainee;
 import com.epam.gym_crm.entities.Trainer;
 import com.epam.gym_crm.entities.TrainingType;
+import com.epam.gym_crm.exceptions.StateConflictException;
 import com.epam.gym_crm.mappers.TrainerMapper;
 import com.epam.gym_crm.repositories.ITraineeRepository;
 import com.epam.gym_crm.repositories.ITrainerRepository;
@@ -177,17 +178,30 @@ class TrainerServiceTest {
     }
 
     @Test
-    void toggleStatus_flipsAndReturnsNewState() {
+    void setActive_differentState_changesIt() {
         Trainer t = trainer("Ana.Torres", "pw", false);
         when(trainerRepository.findByUsername("Ana.Torres")).thenReturn(Optional.of(t));
 
-        assertThat(service.toggleStatus("Ana.Torres")).isTrue();
+        service.setActive("Ana.Torres", true);
+
+        assertThat(t.getIsActive()).isTrue();
     }
 
     @Test
-    void toggleStatus_unknownUser_throws() {
+    void setActive_sameState_throwsConflictAndKeepsState() {
+        Trainer t = trainer("Ana.Torres", "pw", false);
+        when(trainerRepository.findByUsername("Ana.Torres")).thenReturn(Optional.of(t));
+
+        assertThatThrownBy(() -> service.setActive("Ana.Torres", false))
+                .isInstanceOf(StateConflictException.class)
+                .hasMessageContaining("already inactive");
+        assertThat(t.getIsActive()).isFalse();
+    }
+
+    @Test
+    void setActive_unknownUser_throws() {
         when(trainerRepository.findByUsername("No.Existe")).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.toggleStatus("No.Existe")).isInstanceOf(NoSuchElementException.class);
+        assertThatThrownBy(() -> service.setActive("No.Existe", true)).isInstanceOf(NoSuchElementException.class);
     }
 }
